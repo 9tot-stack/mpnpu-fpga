@@ -17,7 +17,7 @@
 // Weight word addressing is oc-major / chunk-minor, so the issue pointer just increments.
 
 `ifndef MEM_DIR
-`define MEM_DIR "K:/FPGA/P1/mpnpu/rtl/mem/"
+`define MEM_DIR "rtl/mem/"   // relative to the working directory; override with +define+MEM_DIR=... or a Gowin global macro
 `endif
 
 module mpnpu_core #(

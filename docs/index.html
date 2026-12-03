@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mpnpu: a switchable 1-bit / INT8 NPU on a $15 FPGA (live demo)</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="Draw a digit and watch it go through the same bit-exact integer model that runs on the Tang Nano 9K FPGA.">
+<style>
+  :root {
+    --bg: #f7f7f5; --card: #fff; --ink: #1b1d1f; --mute: #64686d; --line: #e3e3df;
+    --bit: #2f6fdb; --bit-soft: #e5eefc; --int8: #c2570c; --int8-soft: #fcefe4; --ok: #1f8a4c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #131416; --card: #1c1e21; --ink: #ecedee; --mute: #9a9fa5; --line: #2c2f33;
+            --bit: #6e9ff0; --bit-soft: #1d2a40; --int8: #f08a45; --int8-soft: #3a2616; --ok: #4cc47e; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  .sub { color: var(--mute); margin: 0 0 18px; max-width: 760px; }
+  a { color: var(--bit); }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 22px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .stat b { display: block; font-size: 21px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--mute); font-size: 13px; }
+  .grid { display: grid; grid-template-columns: 320px 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  #pad { width: 280px; height: 280px; border-radius: 8px; background: #000; touch-action: none; cursor: crosshair; display: block; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--card); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--mute); }
+  button.primary { background: var(--ink); color: var(--card); border-color: var(--ink); }
+  button:disabled { opacity: .5; cursor: default; }
+  .hint { color: var(--mute); font-size: 13px; margin: 8px 0 0; }
+  .result { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+  .digit { font-size: 64px; font-weight: 700; line-height: 1; min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
+  .stage { border-top: 1px solid var(--line); padding: 14px 0; }
+  .stage:first-child { border-top: 0; padding-top: 0; }
+  .stage-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
+  .stage-head h2 { margin: 0; }
+  .tag { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 99px; }
+  .tag.bit { color: var(--bit); background: var(--bit-soft); }
+  .tag.int8 { color: var(--int8); background: var(--int8-soft); }
+  .tag.io { color: var(--mute); border: 1px solid var(--line); }
+  .desc { color: var(--mute); font-size: 13px; }
+  .maps { display: flex; flex-wrap: wrap; gap: 4px; }
+  .maps canvas { image-rendering: pixelated; border-radius: 2px; }
+  #inputPreview { image-rendering: pixelated; border-radius: 4px; width: 112px; height: 112px; }
+  .bars { display: grid; grid-template-columns: 18px 1fr 64px; gap: 4px 8px; align-items: center; }
+  .bar { height: 14px; border-radius: 3px; background: var(--line); position: relative; overflow: hidden; }
+  .bar i { position: absolute; inset: 0 auto 0 0; background: var(--int8); opacity: .35; }
+  .bar.win i { opacity: 1; }
+  .bars .v { text-align: right; font-variant-numeric: tabular-nums; color: var(--mute); }
+  #counts { image-rendering: pixelated; width: 100%; height: 40px; border-radius: 3px; }
+  .board { margin-top: 14px; }
+  .ok { color: var(--ok); }
+  footer { color: var(--mute); font-size: 13px; margin-top: 26px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>mpnpu: a switchable 1-bit / INT8 neural-network accelerator on a $15 FPGA</h1>
+  <p class="sub">
+    Draw a digit. Your browser runs the same bit-exact integer model that the Sipeed Tang Nano 9K runs in hardware,
+    using the same packed weights and thresholds, so you see exactly what the FPGA computes, layer by layer.
+    The matrix unit switches per layer between a 64-lane XNOR+popcount datapath and an 8-lane INT8 MAC datapath.
+    <a href="https://github.com/9tot-stack/mpnpu">Source, RTL and test benches on GitHub</a>.
+  </p>
+
+  <div class="stats">
+    <div class="stat"><b>96.4%</b><span>MNIST accuracy measured on the board (1,000 images)</span></div>
+    <div class="stat"><b>1.63 ms</b><span>on-chip compute at 27 MHz (43,934 cycles)</span></div>
+    <div class="stat"><b>12.3 ms</b><span>mean round trip over USB-UART on hardware</span></div>
+    <div class="stat"><b>−68.7%</b><span>weight memory compared with an all-INT8 model</span></div>
+    <div class="stat"><b>38%</b><span>of the GW1NR-9 logic, 42.3 MHz Fmax</span></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <canvas id="pad" width="280" height="280" aria-label="Drawing pad"></canvas>
+      <div class="row" style="margin-top:10px">
+        <button id="clear">Clear</button>
+        <button id="sample">Random MNIST test image</button>
+      </div>
+      <p class="hint">Draw one digit, large and centred. It is cropped, scaled and centred like MNIST, then binarised at 128,
+        the same way <code>sw/host_client.py</code> prepares images for the board.</p>
+      <div class="result">
+        <div class="digit" id="digit">–</div>
+        <div class="desc" id="resultText">Waiting for a drawing.</div>
+      </div>
+
+      <div class="board">
+        <h2>Run it on a real Tang Nano 9K</h2>
+        <div class="row">
+          <button id="connect">Connect board</button>
+          <button id="send" class="primary" disabled>Send to FPGA</button>
+        </div>
+        <p class="hint" id="boardText">Needs Chrome or Edge (Web Serial) and a board running this design, at 115,200 baud.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="stage">
+        <div class="stage-head"><h2>Input</h2><span class="tag io">28 × 28 × 1 bit</span>
+          <span class="desc">98 bytes over UART</span></div>
+        <canvas id="inputPreview" width="28" height="28"></canvas>
+      </div>
+      <div class="stage">
+        <div class="stage-head"><h2>conv1 3×3, 1 → 16, max-pool</h2><span class="tag bit">precision_mode 0 · 1-bit XNOR + popcount</span></div>
+        <div class="desc" style="margin-bottom:6px">BatchNorm and sign are folded into one integer threshold per channel. Binary max-pool is a logical OR. Output 13 × 13 × 16 bits.</div>
+        <div class="maps" id="maps1"></div>
+      </div>
+      <div class="stage">
+        <div class="stage-head"><h2>conv2 3×3, 16 → 64, max-pool</h2><span class="tag bit">precision_mode 0 · 1-bit XNOR + popcount</span></div>
+        <div class="desc" style="margin-bottom:6px">144 of 192 binary lanes used per beat. Output 5 × 5 × 64 bits.</div>
+        <div class="maps" id="maps2"></div>
+      </div>
+      <div class="stage">
+        <div class="stage-head"><h2>Region counts</h2><span class="tag io">256 values, 0 to 9</span></div>
+        <div class="desc" style="margin-bottom:6px">For each of the 64 channels, the number of set bits in four overlapping 3 × 3 regions (top-left, top-right, bottom-left, bottom-right).</div>
+        <canvas id="counts" width="256" height="1"></canvas>
+      </div>
+      <div class="stage">
+        <div class="stage-head"><h2>dense 256 → 10, argmax</h2><span class="tag int8">precision_mode 1 · INT8 MAC on DSP blocks</span></div>
+        <div class="bars" id="bars"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Apache-2.0. The JavaScript model (<code>docs/mpnpu.js</code>) is checked against the RTL test vectors on every push:
+    same class, same 256 counts and same winning logit for every image.
+  </footer>
+</main>
+
+<script type="module">
+import { MODEL } from "./model.js";
+import { Mpnpu, pack, unpack, hexToBytes } from "./mpnpu.js";
+
+const npu = new Mpnpu(MODEL);
+const $ = (id) => document.getElementById(id);
+const pad = $("pad"), pctx = pad.getContext("2d", { willReadFrequently: true });
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+let current = null;   // last 784-bit input
+
+// ---------- drawing pad
+function clearPad() {
+  pctx.fillStyle = "#000"; pctx.fillRect(0, 0, 280, 280);
+  current = null; render(null);
+}
+let drawing = false, last = null;
+const pos = (e) => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * 280 / r.width, (e.clientY - r.top) * 280 / r.height]; };
+pad.addEventListener("pointerdown", (e) => { drawing = true; last = pos(e); pad.setPointerCapture(e.pointerId); stroke(last); });
+pad.addEventListener("pointermove", (e) => { if (drawing) stroke(pos(e)); });
+const end = () => { if (drawing) { drawing = false; run(); } };
+pad.addEventListener("pointerup", end); pad.addEventListener("pointercancel", end);
+function stroke(p) {
+  pctx.strokeStyle = "#fff"; pctx.lineWidth = 22; pctx.lineCap = "round"; pctx.lineJoin = "round";
+  pctx.beginPath(); pctx.moveTo(last[0], last[1]); pctx.lineTo(p[0], p[1]); pctx.stroke();
+  last = p;
+  if (!stroke.pending) { stroke.pending = true; requestAnimationFrame(() => { stroke.pending = false; run(); }); }
+}
+
+// ---------- MNIST-style preprocessing: crop, fit in 20x20 (area average), centre of mass to (14,14), threshold 128
+function preprocess() {
+  const src = pctx.getImageData(0, 0, 280, 280).data;
+  let x0 = 280, y0 = 280, x1 = -1, y1 = -1;
+  const g = new Float32Array(280 * 280);
+  for (let i = 0; i < 280 * 280; i++) {
+    g[i] = src[4 * i];
+    if (g[i] > 20) { const x = i % 280, y = (i / 280) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  }
+  if (x1 < 0) return null;
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, s = 20 / Math.max(bw, bh);
+  const tw = Math.max(1, Math.round(bw * s)), th = Math.max(1, Math.round(bh * s));
+  const acc = new Float32Array(tw * th), n = new Float32Array(tw * th);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const tx = Math.min(tw - 1, ((x - x0) * s) | 0), ty = Math.min(th - 1, ((y - y0) * s) | 0);
+    acc[ty * tw + tx] += g[y * 280 + x]; n[ty * tw + tx]++;
+  }
+  let m = 0, mx = 0, my = 0;
+  for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) {
+    const v = n[y * tw + x] ? acc[y * tw + x] / n[y * tw + x] : 0;
+    acc[y * tw + x] = v; m += v; mx += v * x; my += v * y;
+  }
+  const ox = Math.round(14 - mx / m), oy = Math.round(14 - my / m);
+  const img = new Uint8Array(784);
+  for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) {
+    const X = x + ox, Y = y + oy;
+    if (X >= 0 && X < 28 && Y >= 0 && Y < 28 && acc[y * tw + x] >= 128) img[Y * 28 + X] = 1;
+  }
+  return img;
+}
+
+function run() { current = preprocess(); render(current); }
+
+function showOnPad(img) {
+  pctx.fillStyle = "#000"; pctx.fillRect(0, 0, 280, 280);
+  pctx.fillStyle = "#fff";
+  for (let i = 0; i < 784; i++) if (img[i]) pctx.fillRect((i % 28) * 10, ((i / 28) | 0) * 10, 10, 10);
+}
+
+// ---------- rendering
+function bitmap(canvas, w, h, get, on) {
+  const c = canvas.getContext("2d"), im = c.createImageData(w, h);
+  const [r, g, b] = on;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const v = get(x, y), k = 4 * (y * w + x);
+    im.data[k] = v ? r : 0; im.data[k + 1] = v ? g : 0; im.data[k + 2] = v ? b : 0; im.data[k + 3] = v ? 255 : 40;
+  }
+  c.putImageData(im, 0, 0);
+}
+const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+function mapsInto(el, a, scale) {
+  if (el.children.length !== a.c) {
+    el.innerHTML = "";
+    for (let c = 0; c < a.c; c++) {
+      const cv = document.createElement("canvas"); cv.width = a.w; cv.height = a.h;
+      cv.style.width = a.w * scale + "px"; cv.style.height = a.h * scale + "px"; el.appendChild(cv);
+    }
+  }
+  const on = rgb(css("--bit"));
+  [...el.children].forEach((cv, c) => bitmap(cv, a.w, a.h, (x, y) => a.data[(y * a.w + x) * a.c + c], on));
+}
+const empty = (h, w, c) => ({ h, w, c, data: new Uint8Array(h * w * c) });
+
+function render(img) {
+  const r = img ? npu.infer(img) : null;
+  bitmap($("inputPreview"), 28, 28, (x, y) => img && img[y * 28 + x], [255, 255, 255]);
+  mapsInto($("maps1"), r ? r.a1 : empty(13, 13, 16), 4);
+  mapsInto($("maps2"), r ? r.a2 : empty(5, 5, 64), 6);
+  const cc = $("counts").getContext("2d"), ci = cc.createImageData(256, 1), oc = rgb(css("--bit"));
+  for (let k = 0; k < 256; k++) {
+    const v = r ? r.counts[k] / 9 : 0;
+    ci.data.set([oc[0], oc[1], oc[2], Math.round(25 + 230 * v)], 4 * k);
+  }
+  cc.putImageData(ci, 0, 0);
+  const bars = $("bars"); bars.innerHTML = "";
+  const lg = r ? r.logits : Array(10).fill(0), lo = Math.min(...lg), hi = Math.max(...lg);
+  lg.forEach((v, j) => {
+    const win = r && j === r.cls, w = hi > lo ? (v - lo) / (hi - lo) : 0;
+    bars.insertAdjacentHTML("beforeend",
+      `<b>${j}</b><div class="bar${win ? " win" : ""}"><i style="width:${(w * 100).toFixed(1)}%"></i></div><span class="v mono">${r ? v : ""}</span>`);
+  });
+  $("digit").textContent = r ? r.cls : "–";
+  $("resultText").innerHTML = r
+    ? `Predicted <b>${r.cls}</b> (winning INT8 logit ${r.best}). On the FPGA this takes 43,934 cycles, or 1.63 ms at 27 MHz.`
+    : "Waiting for a drawing.";
+  $("send").disabled = !(port && r);
+}
+
+$("clear").onclick = clearPad;
+$("sample").onclick = () => {
+  const i = Math.floor(Math.random() * MODEL.samples.images.length);
+  current = unpack(hexToBytes(MODEL.samples.images[i]));
+  showOnPad(current); render(current);
+  $("resultText").insertAdjacentHTML("beforeend", ` Test image ${i}, true label ${MODEL.samples.labels[i]}.`);
+};
+
+// ---------- Web Serial: same protocol as sw/host_client.py
+let port = null, reader = null, writer = null, rxbuf = [];
+async function readN(n, ms = 2000) {
+  const deadline = performance.now() + ms;
+  while (rxbuf.length < n) {
+    const left = deadline - performance.now();
+    if (left <= 0) throw new Error("timeout");
+    const t = new Promise((res) => setTimeout(() => res({ timeout: true }), left));
+    const r = await Promise.race([reader.read(), t]);
+    if (r.timeout) throw new Error("timeout");
+    if (r.done) throw new Error("port closed");
+    rxbuf.push(...r.value);
+  }
+  return rxbuf.splice(0, n);
+}
+$("connect").onclick = async () => {
+  const bt = $("boardText");
+  if (!("serial" in navigator)) { bt.textContent = "This browser has no Web Serial. Use Chrome or Edge on a desktop."; return; }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    reader = port.readable.getReader(); writer = port.writable.getWriter(); rxbuf = [];
+    await writer.write(new Uint8Array([0xA4]));
+    const id = String.fromCharCode(...await readN(4));
+    if (id !== "NPU1") throw new Error(`unexpected probe reply "${id}"`);
+    bt.innerHTML = `<span class="ok">Connected: board replied NPU1.</span> Draw a digit and press Send.`;
+    $("connect").disabled = true;
+  } catch (e) {
+    bt.textContent = `Could not talk to the board: ${e.message}. If the board shows two serial ports, pick the other one.`;
+    try { reader && reader.releaseLock(); writer && writer.releaseLock(); port && await port.close(); } catch {}
+    port = null;
+  }
+  render(current);
+};
+$("send").onclick = async () => {
+  if (!port || !current) return;
+  const bt = $("boardText");
+  try {
+    const t0 = performance.now();
+    await writer.write(new Uint8Array([0xA5, ...pack(current)]));
+    const [hdr, cls, lo, hi] = await readN(4);
+    const ms = performance.now() - t0, cyc = lo | (hi << 8);
+    if (hdr !== 0x5A) throw new Error(`bad header 0x${hdr.toString(16)}`);
+    const same = cls === npu.infer(current).cls;
+    bt.innerHTML = `FPGA says <b>${cls}</b> ${same ? '<span class="ok">(matches the browser model)</span>' : "(differs from the browser model)"}.
+      Compute ${cyc.toLocaleString()} cycles = ${(cyc / 27000).toFixed(2)} ms, round trip ${ms.toFixed(1)} ms.`;
+  } catch (e) { bt.textContent = `Send failed: ${e.message}.`; }
+};
+
+clearPad();
+</script>
+</body>
+</html>

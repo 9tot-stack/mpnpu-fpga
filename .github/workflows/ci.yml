@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: Apache-2.0
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  simulate:
+    name: RTL simulation (Icarus Verilog)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Icarus Verilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - name: Matrix unit, MMIO wrapper and full UART-level inference vs golden model
+        run: make test
+
+  web-model:
+    name: Browser demo model is bit-exact
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: docs/model.js matches rtl/mem/*.hex
+        run: |
+          python3 sw/export_web.py
+          git diff --exit-code docs/model.js || { echo "docs/model.js is stale: run 'make web' and commit it"; exit 1; }
+      - name: JavaScript model vs RTL test vectors
+        run: make web-check
