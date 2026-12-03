@@ -264,37 +264,59 @@ $("sample").onclick = () => {
   $("resultText").insertAdjacentHTML("beforeend", ` Test image ${i}, true label ${MODEL.samples.labels[i]}.`);
 };
 
-// ---------- Web Serial: same protocol as sw/host_client.py
-let port = null, reader = null, writer = null, rxbuf = [];
+// ---------- Web Serial: same protocol as sw/host_client.py (115200 8N1)
+let port = null, reader = null, writer = null, rxbuf = [], pending = null;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// One read stays outstanding across timeouts, so no received bytes are lost between calls.
 async function readN(n, ms = 2000) {
   const deadline = performance.now() + ms;
   while (rxbuf.length < n) {
     const left = deadline - performance.now();
     if (left <= 0) throw new Error("timeout");
-    const t = new Promise((res) => setTimeout(() => res({ timeout: true }), left));
-    const r = await Promise.race([reader.read(), t]);
-    if (r.timeout) throw new Error("timeout");
+    if (!pending) pending = reader.read().then((r) => { pending = null; return r; });
+    const r = await Promise.race([pending, sleep(left).then(() => null)]);
+    if (!r) throw new Error("timeout");
     if (r.done) throw new Error("port closed");
     rxbuf.push(...r.value);
   }
   return rxbuf.splice(0, n);
+}
+async function drain(ms = 150) {            // like pyserial's reset_input_buffer()
+  try { await readN(1e9, ms); } catch {}
+  rxbuf = [];
+}
+async function closePort() {
+  try { if (reader) { await reader.cancel(); reader.releaseLock(); } } catch {}
+  try { if (writer) writer.releaseLock(); } catch {}
+  try { if (port) await port.close(); } catch {}
+  port = reader = writer = pending = null; rxbuf = [];
+}
+async function probe() {
+  await drain();
+  await writer.write(new Uint8Array([0xA4]));
+  return String.fromCharCode(...await readN(4, 1500));
 }
 $("connect").onclick = async () => {
   const bt = $("boardText");
   if (!("serial" in navigator)) { bt.textContent = "This browser has no Web Serial. Use Chrome or Edge on a desktop."; return; }
   try {
     port = await navigator.serial.requestPort();
-    await port.open({ baudRate: 115200 });
+    await port.open({ baudRate: 115200, dataBits: 8, stopBits: 1, parity: "none", flowControl: "none" });
+    // pyserial asserts DTR and RTS when it opens a port; some USB-UART bridges only pass data when DTR is set.
+    try { await port.setSignals({ dataTerminalReady: true, requestToSend: true }); } catch {}
     reader = port.readable.getReader(); writer = port.writable.getWriter(); rxbuf = [];
-    await writer.write(new Uint8Array([0xA4]));
-    const id = String.fromCharCode(...await readN(4));
-    if (id !== "NPU1") throw new Error(`unexpected probe reply "${id}"`);
+    await sleep(100);
+    let id = "";
+    for (let tries = 0; tries < 3 && id !== "NPU1"; tries++) { try { id = await probe(); } catch (e) { id = ""; } }
+    if (id !== "NPU1") throw new Error(id ? `unexpected probe reply "${id}"` : "no reply to the probe");
     bt.innerHTML = `<span class="ok">Connected: board replied NPU1.</span> Draw a digit and press Send.`;
     $("connect").disabled = true;
   } catch (e) {
-    bt.textContent = `Could not talk to the board: ${e.message}. If the board shows two serial ports, pick the other one.`;
-    try { reader && reader.releaseLock(); writer && writer.releaseLock(); port && await port.close(); } catch {}
-    port = null;
+    await closePort();
+    bt.innerHTML = `Could not talk to the board (${e.message}). Check that: (1) the mpnpu bitstream is loaded, because an SRAM-programmed
+      design is lost when the board loses power, so reprogram it or write it to embedded flash; (2) you picked the board's
+      <b>second</b> serial port (the first one is JTAG); (3) no other program (Gowin Programmer, host_client.py, a serial monitor)
+      has the port open. <code>python sw/host_client.py --port COMx --probe</code> should print NPU1 on the same port.`;
   }
   render(current);
 };
