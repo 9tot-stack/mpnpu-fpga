@@ -211,8 +211,15 @@ python3 sw/host_client.py --port /dev/ttyUSB1 --mnist data/t10k-images-idx3-ubyt
 ```
 
 Protocol: `0xA5` + 98 bytes (pixel *i* is bit *i*%8 of byte *i*/8, row-major, threshold 128) returns
-`0x5A, class, cycles_lo, cycles_hi`; `0xA4` returns `NPU1`. LEDs (active low): busy, `precision_mode`, done,
-class[2:0].
+`0x5A, class, cycles_lo, cycles_hi`; `0xA4` returns `NPU1`. LEDs (active low, so a lit LED means 1): LED0 = class bit 3, LED1 = `precision_mode`, LED2 = done,
+LED3/LED4/LED5 = class bits 0/1/2.
+
+| Digit | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| LED0 (bit 3) | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● | ● |
+| LED5 (bit 2) | ○ | ○ | ○ | ○ | ● | ● | ● | ● | ○ | ○ |
+| LED4 (bit 1) | ○ | ○ | ● | ● | ○ | ○ | ● | ● | ○ | ○ |
+| LED3 (bit 0) | ○ | ● | ○ | ● | ○ | ● | ○ | ● | ○ | ● |
 
 ## Repository layout
 

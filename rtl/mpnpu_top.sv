@@ -92,8 +92,9 @@ module mpnpu_top #(
         end
     end
 
-    // ---- LEDs (active low): 0 busy, 1 precision_mode, 2 done-seen, 3..5 class[2:0]
+    // ---- LEDs (active low): 0 class[3], 1 precision_mode, 2 done-seen, 3..5 class[2:0]
+    // (all four class bits are shown so 8 and 9 differ from 0 and 1; busy lasts only 1.6 ms, too short to see)
     reg seen;
     always @(posedge clk) if (!rst_n) seen <= 1'b0; else if (done) seen <= 1'b1; else if (start) seen <= 1'b0;
-    assign led_n = ~{cls[2:0], seen, pmode, busy};
+    assign led_n = ~{cls[2:0], seen, pmode, cls[3]};
 endmodule
