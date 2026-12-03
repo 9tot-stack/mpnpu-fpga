@@ -74,8 +74,8 @@ module tb_top;
                 $display("img %0d MISMATCH: hdr %h class %0d (exp %0d) count-diffs %0d best %0d (exp %0d)",
                          n, r0, r1, expc[n], cmp_n, $signed(dut.u_core.result_best), $signed(expb[n]));
             end
-            if ({~led_n[0], ~led_n[5:3]} !== r1[3:0]) begin
-                errors = errors + 1; $display("img %0d LED MISMATCH: leds show %0d, class %0d", n, {~led_n[0], ~led_n[5:3]}, r1);
+            if (~led_n !== {2'b00, r1[3:0]}) begin
+                errors = errors + 1; $display("img %0d LED MISMATCH: leds %b, class %0d", n, ~led_n, r1);
             end
             if (r1 === label[n]) correct = correct + 1;
         end
