@@ -1,14 +1,14 @@
 # mpnpu — switchable 1-bit / 8-bit NPU for the Tang Nano 9K
 
-[![CI](https://github.com/9tot-stack/mpnpu/actions/workflows/ci.yml/badge.svg)](https://github.com/9tot-stack/mpnpu/actions/workflows/ci.yml)
-[![Live demo](https://img.shields.io/badge/live%20demo-draw%20a%20digit-2f6fdb)](https://9tot-stack.github.io/mpnpu/)
+[![CI](https://github.com/9tot-stack/mpnpu-fpga/actions/workflows/ci.yml/badge.svg)](https://github.com/9tot-stack/mpnpu-fpga/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/live%20demo-draw%20a%20digit-2f6fdb)](https://9tot-stack.github.io/mpnpu-fpga/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-**[Try the live demo →](https://9tot-stack.github.io/mpnpu/)** Draw a digit and watch it pass through the same
+**[Try the live demo →](https://9tot-stack.github.io/mpnpu-fpga/)** Draw a digit and watch it pass through the same
 bit-exact integer model the FPGA runs, layer by layer, in your browser. With a Tang Nano 9K plugged in, the page can
 also send your drawing to the board over Web Serial (Chrome or Edge).
 
-<p align="center"><a href="https://9tot-stack.github.io/mpnpu/"><img src="docs/demo.png" alt="Live demo: a hand-drawn 7 passes through two 1-bit conv layers and an INT8 dense layer, and the FPGA model predicts 7" width="85%"></a></p>
+<p align="center"><a href="https://9tot-stack.github.io/mpnpu-fpga/"><img src="docs/demo.png" alt="Live demo: a hand-drawn 7 passes through two 1-bit conv layers and an INT8 dense layer, and the FPGA model predicts 7" width="85%"></a></p>
 
 **Results at a glance**
 
