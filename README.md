@@ -83,7 +83,7 @@ Each step is called a **layer**. The picture goes through 3 layers:
   dense   256 -> 10  8-bit weights  -> +bias -> argmax                                          [mode 1]
 ```
 
-What that means in plain words:
+What that means:
 
 - **Layer 1 (conv1, 1-bit mode):** looks at tiny 3 × 3 patches of the picture. It finds 16 kinds of simple shapes, such as edges.
 - **Layer 2 (conv2, 1-bit mode):** looks for 64 kinds of bigger shapes, such as curves and corners.
