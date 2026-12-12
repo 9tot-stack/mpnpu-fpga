@@ -23,8 +23,6 @@ Every number in this README comes from a file in this repository or from a test 
 - **A longer run.** [`docs/sim_top_300.log`](docs/sim_top_300.log) is the 300-image simulation: 0 mismatches.
 - **The browser demo.** It runs the same integer model, and CI checks it against the RTL test vectors.
 - **How I made it, and what went wrong.** See [Design notes](#design-notes-decisions-and-bugs).
-- Board video (it's actually run!):https://packaged-media.redd.it/jxekgjj2qf5i1/pb/m2-res_480p.mp4?m=DASHPlaylist.mpd&var=sgpssan&v=1&e=1797058800&s=7c365210b212a05ce99a31953945ec7cf362d329
----
 
 ## 1. What is this?
 
