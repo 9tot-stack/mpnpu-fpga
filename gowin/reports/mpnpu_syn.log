@@ -1,0 +1,47 @@
+GowinSynthesis start
+Running parser ...
+Analyzing Verilog file 'K:\FPGA\P1\mpnpu\rtl\mem.sv'
+Analyzing Verilog file 'K:\FPGA\P1\mpnpu\rtl\matrix_unit.sv'
+Analyzing Verilog file 'K:\FPGA\P1\mpnpu\rtl\uart.sv'
+Analyzing Verilog file 'K:\FPGA\P1\mpnpu\rtl\mpnpu_core.sv'
+Analyzing Verilog file 'K:\FPGA\P1\mpnpu\rtl\mpnpu_top.sv'
+Compiling module 'mpnpu_top'("K:\FPGA\P1\mpnpu\rtl\mpnpu_top.sv":15)
+Compiling module 'uart_rx'("K:\FPGA\P1\mpnpu\rtl\uart.sv":4)
+Compiling module 'uart_tx'("K:\FPGA\P1\mpnpu\rtl\uart.sv":42)
+Compiling module 'mpnpu_core'("K:\FPGA\P1\mpnpu\rtl\mpnpu_core.sv":23)
+Extracting RAM for identifier 'cnt'("K:\FPGA\P1\mpnpu\rtl\mpnpu_core.sv":96)
+Compiling module 'rom_sync(W=64,D=8,AW=3,FILE="K:\FPGA\P1\mpnpu\rtl\mem\layers.hex")'("K:\FPGA\P1\mpnpu\rtl\mem.sv":20)
+Extracting RAM for identifier 'mem'("K:\FPGA\P1\mpnpu\rtl\mem.sv":25)
+Compiling module 'sdp_ram'("K:\FPGA\P1\mpnpu\rtl\mem.sv":4)
+Extracting RAM for identifier 'mem'("K:\FPGA\P1\mpnpu\rtl\mem.sv":12)
+Compiling module 'rom_sync(D=1024,AW=10,FILE="K:\FPGA\P1\mpnpu\rtl\mem\wmem0.hex")'("K:\FPGA\P1\mpnpu\rtl\mem.sv":20)
+Extracting RAM for identifier 'mem'("K:\FPGA\P1\mpnpu\rtl\mem.sv":25)
+Compiling module 'rom_sync(D=1024,AW=10,FILE="K:\FPGA\P1\mpnpu\rtl\mem\wmem1.hex")'("K:\FPGA\P1\mpnpu\rtl\mem.sv":20)
+Extracting RAM for identifier 'mem'("K:\FPGA\P1\mpnpu\rtl\mem.sv":25)
+Compiling module 'rom_sync(W=8,D=128,AW=7,FILE="K:\FPGA\P1\mpnpu\rtl\mem\thr.hex")'("K:\FPGA\P1\mpnpu\rtl\mem.sv":20)
+Extracting RAM for identifier 'mem'("K:\FPGA\P1\mpnpu\rtl\mem.sv":25)
+Compiling module 'rom_sync(D=16,AW=4,FILE="K:\FPGA\P1\mpnpu\rtl\mem\bias.hex")'("K:\FPGA\P1\mpnpu\rtl\mem.sv":20)
+Extracting RAM for identifier 'mem'("K:\FPGA\P1\mpnpu\rtl\mem.sv":25)
+Compiling module 'matrix_unit'("K:\FPGA\P1\mpnpu\rtl\matrix_unit.sv":49)
+Compiling module 'popcount64_front'("K:\FPGA\P1\mpnpu\rtl\matrix_unit.sv":21)
+Compiling module 'popcount64_back'("K:\FPGA\P1\mpnpu\rtl\matrix_unit.sv":35)
+NOTE  (EX0101) : Current top module is "mpnpu_top"
+[5%] Running netlist conversion ...
+Running device independent optimization ...
+[10%] Optimizing Phase 0 completed
+[15%] Optimizing Phase 1 completed
+[25%] Optimizing Phase 2 completed
+Running inference ...
+[30%] Inferring Phase 0 completed
+[40%] Inferring Phase 1 completed
+[50%] Inferring Phase 2 completed
+[55%] Inferring Phase 3 completed
+Running technical mapping ...
+[60%] Tech-Mapping Phase 0 completed
+[65%] Tech-Mapping Phase 1 completed
+[75%] Tech-Mapping Phase 2 completed
+[80%] Tech-Mapping Phase 3 completed
+[90%] Tech-Mapping Phase 4 completed
+[95%] Generate netlist file "K:\FPGA\P1\mpnpu\gowin\impl\gwsynthesis\mpnpu.vg" completed
+[100%] Generate report file "K:\FPGA\P1\mpnpu\gowin\impl\gwsynthesis\mpnpu_syn.rpt.html" completed
+GowinSynthesis finish
